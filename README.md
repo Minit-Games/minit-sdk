@@ -309,18 +309,18 @@ Unrecognised top-level keys are ignored, so extras like `$schema` are safe to le
 
 ### `resultSorting`
 
-Which result wins, and therefore how the leaderboard is ordered. It presets the Scoring choice on the new-Game form:
+Which result wins, and therefore how the leaderboard is ordered. It sets Scoring when an upload creates a Game revision:
 
 | Value | Meaning |
 | --- | --- |
-| `"highestScore"` | Highest score wins — the default when `resultSorting` is absent or invalid. |
+| `"highestScore"` | Highest score wins — the default on the Game's first upload when `resultSorting` is absent or invalid; later revision-creating uploads keep the previous revision's Scoring. |
 | `"lowestScore"` | Lowest score wins (golf-style). |
 | `"fastestTime"` | Fastest run wins — the reported number is treated as a time **in seconds**, not points. |
 | `"slowestTime"` | Slowest run wins — likewise a time in seconds. |
 
 **Time results are seconds, not milliseconds.** With either `*Time` option, pass `reportResult(elapsedMs / 1000)` — a plain number of seconds, fractions allowed (`42.5`). The platform displays whole seconds (`42s`, `1m 23s`) and ranks on the exact value; `reportResult(42500)` would render as `11h 48m 20s`.
 
-This only sets the **initial** choice; the creator can still change it on the form before publishing. It does not change what your game passes to `reportResult(...)` — you always report a single number, and this is how the platform ranks and labels it. An unrecognised value is dropped silently and falls back to `"highestScore"`, leaving the rest of `meta.json` intact.
+`resultSorting` is applied on the first upload and whenever an upload creates a new revision; if it is omitted from a later revision-minting upload, the previous revision's Scoring carries forward. An upload that replaces the current unpublished draft ignores it, preserving the Studio setting. In Studio, the creator can change Scoring on the Game's active unpublished draft revision, while a published revision is locked. Draft Posts follow the new revision's Scoring; published or scheduled Posts retain the revision and Scoring they were posted with. It does not change what your game passes to `reportResult(...)` — you always report a single number, and this is how the platform ranks and labels it. An unrecognised value is dropped silently and treated as absent: on the first upload it falls back to `"highestScore"`; on a later revision-creating upload the previous revision's Scoring carries forward. The rest of `meta.json` stays intact.
 
 ### `config`
 
