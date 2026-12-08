@@ -530,7 +530,7 @@ When an AI assistant integrates `@minit-games/sdk` for you, double-check these �
 | `initializeSDK(config?)`         | Initialize the SDK; sets up background and backward-compat shims                                                                                |
 | `loadingDone()`                  | Signal to the app that the game is ready to be shown                                                                                            |
 | `reportResult(result, options?)` | Submit the final game result as a number or string; anything else is ignored with a warning. Optional `flavorText` (64-character cap) is for a session stat/moment, not the score, shown on the host result screen and activity feed |
-| `track(key, properties?)`        | Record a gameplay event for analytics; never throws (see [Event tracking](#event-tracking)) |
+| `track(type, properties?)`       | Record a gameplay event with optional properties (see [Event tracking](#event-tracking)) |
 | `getUserData()`                  | Read the player's persistent userData string (see [Persistent user data](#persistent-user-data))                                                |
 | `getConfigValue(key, default?)`  | Read one config value the host injected as a URL param — a string, or `undefined` if the key is missing and no `default` is supplied (see [`config`](#config)). `default` may also be a `() => string` factory, evaluated lazily only when the key is missing |
 | `registerAudioContext(context)`   | Opt in an `AudioContext` to auto-suspend when the browser tab hides and auto-resume when it shows (only if this listener suspended it)       |
@@ -612,7 +612,7 @@ Before forwarding a result, the SDK logs a `console.warn` when `flavorText` exce
 
 ## Event tracking
 
-Call `track(key, properties?)` to record gameplay moments for your Game's analytics:
+Use `track(type, properties?)` to record gameplay events for your Game's analytics — a type plus optional properties whose values are booleans, numbers or strings:
 
 ```ts
 import { track } from '@minit-games/sdk';
@@ -621,12 +621,7 @@ track('level.start');
 track('level.complete', { level: 3, perfect: true, boss: 'slime' });
 ```
 
-- **Key:** a non-empty string. Keys starting with `minit.` are reserved.
-- **Properties:** optional plain object with non-empty names. Values are booleans, finite numbers or strings — no `null`, `NaN`, `Infinity`, objects or arrays.
-- **Budget:** 3 KB of events per play, about 50–75 events with 1–2 properties. Shorter keys and fewer properties fit more events.
-- **After a valid `reportResult()`:** every call is dropped.
-
-`track()` never throws. A call that breaks these rules is dropped and logs `[Minit] track dropped: <reason>` via `console.warn`, also during local testing.
+Events share a 3 KB total size per play (about 50–75 small events); once it is used up, further events are not recorded.
 
 ## Viewability
 
