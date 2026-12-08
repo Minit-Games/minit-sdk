@@ -624,9 +624,9 @@ track('level.complete', { level: 3, perfect: true, boss: 'slime' });
 - **Key:** a non-empty string. Keys starting with `minit.` are reserved.
 - **Properties:** optional plain object with non-empty names. Values are booleans, finite numbers or strings — no `null`, `NaN`, `Infinity`, objects or arrays.
 - **Budget:** 3 KB (3072 UTF-8 bytes) of events per play, about 50–75 events with 1–2 properties. Each event costs the size of its JSON line `[key, properties, timestamp]`. There is no rate or count limit.
-- **After `reportResult()`:** every call is dropped.
+- **After a valid `reportResult()`:** every call is dropped.
 
-`track()` never throws. An invalid call, an event over the remaining budget, or a call after `reportResult()` is dropped whole and logs `[Minit] track dropped: <reason>` via `console.warn`, once per reason. The same rules apply in local testing, so problems show up before you upload.
+`track()` never throws. An invalid call, an event over the remaining budget, or a call after a valid `reportResult()` is dropped whole and logs `[Minit] track dropped: <reason>` via `console.warn`, once per reason. The same rules apply in local testing, so problems show up before you upload.
 
 ## Viewability
 
