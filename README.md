@@ -623,6 +623,8 @@ track('level.complete', { level: 3, perfect: true, boss: 'slime' });
 
 Events share a 3 KB total size per play (about 50–75 small events); once it is used up, further events are not recorded.
 
+Types starting with `minit.` are reserved for Minit's built-in events, recorded as soon as a play tracks at least one of your events: `minit.loading_done`, `minit.fully_visible`, `minit.result` and, if any of your events were dropped, `minit.dropped`.
+
 ## Viewability
 
 Use `isViewable()` / `onViewableChange(fn)` to pause timers, music, or animation
