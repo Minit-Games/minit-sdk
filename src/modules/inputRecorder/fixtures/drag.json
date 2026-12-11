@@ -1,0 +1,15 @@
+{
+    "description": "A mouse drag with several moves, ending on the pointerup.",
+    "start": { "dateNow": 1765411200000, "performanceNow": 1000, "innerWidth": 400, "innerHeight": 800, "devicePixelRatio": 2, "visibilityState": "visible" },
+    "steps": [
+        { "tick": 1016.67 },
+        { "event": "pointerdown", "props": { "pointerId": 1, "pointerType": "mouse", "clientX": 40, "clientY": 80, "button": 0, "isPrimary": true } },
+        { "event": "pointermove", "props": { "pointerId": 1, "pointerType": "mouse", "clientX": 60, "clientY": 90, "button": -1, "isPrimary": true } },
+        { "tick": 1033.34 },
+        { "event": "pointermove", "props": { "pointerId": 1, "pointerType": "mouse", "clientX": 80, "clientY": 100, "button": -1, "isPrimary": true } },
+        { "event": "pointermove", "props": { "pointerId": 1, "pointerType": "mouse", "clientX": 120, "clientY": 140, "button": -1, "isPrimary": true } },
+        { "tick": 1050.01 },
+        { "event": "pointermove", "props": { "pointerId": 1, "pointerType": "mouse", "clientX": 200, "clientY": 300, "button": -1, "isPrimary": true } },
+        { "event": "pointerup", "props": { "pointerId": 1, "pointerType": "mouse", "clientX": 200, "clientY": 300, "button": 0, "isPrimary": true } }
+    ]
+}
