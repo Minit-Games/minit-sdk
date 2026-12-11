@@ -3,6 +3,7 @@ import type { Background } from "./modules/background.js";
 import { readInjectedConfig } from "./modules/config.js";
 import { applyMetaTags } from "./modules/meta.js";
 import { installAudioVisibilityListener } from "./modules/audioVisibility.js";
+import { startInputRecording } from "./modules/inputRecordingLoader.js";
 import { getEnvironment, isTestEnvironment } from "./utils.js";
 
 // New clean names
@@ -67,6 +68,7 @@ export function initializeSDK(config?: SDKConfig): void {
     console.log("[MinitSDK] Applied for environment:", getEnvironment());
     if(isTestEnvironment()) {
         console.log("[MinitSDK] Config", readInjectedConfig());
+        void startInputRecording();
     }
 
 }

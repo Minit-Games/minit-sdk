@@ -1,0 +1,16 @@
+{
+    "description": "Two touch pointers down at once, moving in turn.",
+    "start": { "dateNow": 1765411200000, "performanceNow": 1000, "innerWidth": 400, "innerHeight": 800, "devicePixelRatio": 2, "visibilityState": "visible" },
+    "steps": [
+        { "tick": 1016.67 },
+        { "event": "pointerdown", "props": { "pointerId": 11, "pointerType": "touch", "clientX": 100, "clientY": 300, "button": 0, "isPrimary": true } },
+        { "event": "pointerdown", "props": { "pointerId": 12, "pointerType": "touch", "clientX": 300, "clientY": 300, "button": 0, "isPrimary": false } },
+        { "event": "pointermove", "props": { "pointerId": 11, "pointerType": "touch", "clientX": 110, "clientY": 290, "button": -1, "isPrimary": true } },
+        { "event": "pointermove", "props": { "pointerId": 11, "pointerType": "touch", "clientX": 120, "clientY": 280, "button": -1, "isPrimary": true } },
+        { "tick": 1033.34 },
+        { "event": "pointermove", "props": { "pointerId": 12, "pointerType": "touch", "clientX": 290, "clientY": 290, "button": -1, "isPrimary": false } },
+        { "event": "pointerup", "props": { "pointerId": 11, "pointerType": "touch", "clientX": 120, "clientY": 280, "button": 0, "isPrimary": true } },
+        { "event": "pointerup", "props": { "pointerId": 12, "pointerType": "touch", "clientX": 290, "clientY": 290, "button": 0, "isPrimary": false } },
+        { "tick": 1050.01 }
+    ]
+}

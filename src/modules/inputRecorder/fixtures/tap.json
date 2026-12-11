@@ -1,0 +1,12 @@
+{
+    "description": "A single touch tap between frames.",
+    "start": { "dateNow": 1765411200000, "performanceNow": 1000, "innerWidth": 400, "innerHeight": 800, "devicePixelRatio": 2, "visibilityState": "visible" },
+    "steps": [
+        { "tick": 1016.67 },
+        { "tick": 1033.34 },
+        { "event": "pointerdown", "props": { "pointerId": 7, "pointerType": "touch", "clientX": 100, "clientY": 200, "button": 0, "isPrimary": true } },
+        { "tick": 1050.01 },
+        { "event": "pointerup", "props": { "pointerId": 7, "pointerType": "touch", "clientX": 100, "clientY": 200, "button": 0, "isPrimary": true } },
+        { "tick": 1066.68 }
+    ]
+}

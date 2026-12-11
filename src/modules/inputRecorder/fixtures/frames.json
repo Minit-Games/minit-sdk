@@ -1,0 +1,30 @@
+{
+    "description": "A steady 16.67 ms frame rate (detected after 16 ticks), then a 40 ms hitch and a dropped frame (33.34 ms), with a tap across implicit ticks.",
+    "start": { "dateNow": 1765411200000, "performanceNow": 1000, "innerWidth": 400, "innerHeight": 800, "devicePixelRatio": 2, "visibilityState": "visible" },
+    "steps": [
+        { "tick": 1016.67 },
+        { "tick": 1033.34 },
+        { "tick": 1050.01 },
+        { "tick": 1066.68 },
+        { "tick": 1083.35 },
+        { "tick": 1100.02 },
+        { "tick": 1116.69 },
+        { "tick": 1133.36 },
+        { "tick": 1150.03 },
+        { "tick": 1166.70 },
+        { "tick": 1183.37 },
+        { "tick": 1200.04 },
+        { "tick": 1216.71 },
+        { "tick": 1233.38 },
+        { "tick": 1250.05 },
+        { "tick": 1266.72 },
+        { "tick": 1283.39 },
+        { "tick": 1300.06 },
+        { "event": "pointerdown", "props": { "pointerId": 1, "pointerType": "touch", "clientX": 200, "clientY": 400, "button": 0, "isPrimary": true } },
+        { "tick": 1340.06 },
+        { "tick": 1356.73 },
+        { "event": "pointerup", "props": { "pointerId": 1, "pointerType": "touch", "clientX": 200, "clientY": 400, "button": 0, "isPrimary": true } },
+        { "tick": 1390.07 },
+        { "tick": 1406.74 }
+    ]
+}

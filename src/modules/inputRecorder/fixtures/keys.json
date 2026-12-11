@@ -1,0 +1,18 @@
+{
+    "description": "Key presses with modifiers and a repeat; repeated code/key strings use interned references.",
+    "start": { "dateNow": 1765411200000, "performanceNow": 1000, "innerWidth": 400, "innerHeight": 800, "devicePixelRatio": 2, "visibilityState": "visible" },
+    "steps": [
+        { "tick": 1016.67 },
+        { "event": "keydown", "props": { "code": "KeyA", "key": "a" } },
+        { "event": "keyup", "props": { "code": "KeyA", "key": "a" } },
+        { "tick": 1033.34 },
+        { "event": "keydown", "props": { "code": "ShiftLeft", "key": "Shift", "shiftKey": true } },
+        { "event": "keydown", "props": { "code": "KeyA", "key": "A", "shiftKey": true } },
+        { "event": "keydown", "props": { "code": "KeyA", "key": "A", "shiftKey": true, "repeat": true } },
+        { "event": "keyup", "props": { "code": "KeyA", "key": "A", "shiftKey": true } },
+        { "event": "keyup", "props": { "code": "ShiftLeft", "key": "Shift" } },
+        { "tick": 1050.01 },
+        { "event": "keydown", "props": { "code": "KeyA", "key": "a", "ctrlKey": true, "altKey": true, "metaKey": true } },
+        { "event": "keyup", "props": { "code": "KeyA", "key": "a" } }
+    ]
+}
