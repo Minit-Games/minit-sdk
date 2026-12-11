@@ -75,9 +75,15 @@ export function startInputReplay(): void {
         return;
     }
     active = true;
-    const bytes = loadRecordingForReplay();
-    const frames = bytes ? toFrames(decodeInputRecording(bytes).records) : [];
-    const run = () => replay(frames);
+    let frames: ReplayFrame[] = [];
+    let problem = "No recording stored. Use the Input tab's Replay button first.";
+    try {
+        const bytes = loadRecordingForReplay();
+        frames = bytes ? toFrames(decodeInputRecording(bytes).records) : [];
+    } catch (error) {
+        problem = `Could not read the stored recording: ${error instanceof Error ? error.message : String(error)}`;
+    }
+    const run = () => replay(frames, problem);
     if (document.body) {
         run();
     } else {
@@ -102,11 +108,11 @@ function toFrames(records: InputRecord[]): ReplayFrame[] {
     return frames;
 }
 
-function replay(frames: ReplayFrame[]): void {
+function replay(frames: ReplayFrame[], problem: string): void {
     const ui = createOverlay(frames.length > 0 ? frames[frames.length - 1].t : 0);
     blockRealInput(ui.overlay, ui.showNote);
     if (frames.length === 0) {
-        ui.finish("No recording stored. Use the Input tab's Replay button first.");
+        ui.finish(problem);
         return;
     }
 
