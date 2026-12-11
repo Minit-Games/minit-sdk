@@ -79,6 +79,7 @@ type Payload = InputRecord extends infer R ? (R extends Timed ? Omit<R, keyof Ti
 const MAGIC = [0x4d, 0x49, 0x4e, 0x52];
 const SUPPORTED_FORMAT_VERSION = 2;
 const GRID = 4095;
+const MAX_FRAMES = 5_000_000;
 const POINTER_TYPES: PointerType[] = ["mouse", "pen", "touch", "other"];
 const TEXT_KINDS = ["beforeinput", "input", "compositionstart", "compositionupdate", "compositionend"] as const;
 
@@ -177,6 +178,9 @@ export function decodeInputRecording(bytes: Uint8Array): DecodedRecording {
         }
     };
     const advanceTo = (target: number) => {
+        if (target > MAX_FRAMES) {
+            throw new Error(`Input recording frame position ${target} exceeds ${MAX_FRAMES}`);
+        }
         while (frame < target) {
             frame++;
             clock += nominal;

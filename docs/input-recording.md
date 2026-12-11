@@ -6,7 +6,7 @@ Binary format written by `src/modules/inputRecorder/recorder.js` (the ES5 refere
 
 - Only in the test environment (no host-injected `window.minit`); `initializeSDK()` lazily imports `modules/inputRecording.ts`, which starts the recorder with an in-memory sink. It stops when `reportResult()` logs `minit.result`.
 - `?inputReplay=1` replays the recording stored by the dev panel's Replay / Load .bin instead of recording.
-- Events whose target is inside an element carrying `data-minit-dev-ui` (every dev panel root) are not recorded. A pointer whose `pointerdown` was recorded keeps being recorded over the panel, so replays never see a stuck pointer.
+- Events whose target is inside an element carrying `data-minit-dev-ui` (every dev panel root) are not recorded, except key events on a non-editable target (a focused panel button), which still reach the game. A pointer whose `pointerdown` was recorded keeps being recorded over the panel, so replays never see a stuck pointer.
 
 ## Time model: frames, not milliseconds
 

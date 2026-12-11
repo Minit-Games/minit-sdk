@@ -371,8 +371,13 @@ export function createInputRecorder(options) {
         } catch (error) {}
     }
 
+    function isEditable(target) {
+        var name = target && target.tagName;
+        return name === "INPUT" || name === "TEXTAREA" || name === "SELECT" || !!(target && target.isContentEditable);
+    }
+
     function writeKey(tag, event) {
-        if (isIgnored(event)) {
+        if (isIgnored(event) && isEditable(event.target)) {
             return;
         }
         begin(tag);

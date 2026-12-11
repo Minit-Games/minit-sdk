@@ -87,12 +87,3 @@ export function getInputRecordingBytes(): Uint8Array<ArrayBuffer> {
     }
     return bytes;
 }
-
-export function resetInputRecording(): void {
-    if (!session) {
-        return;
-    }
-    session.unsubscribe();
-    session.recorder.stop();
-    session = createSession();
-}

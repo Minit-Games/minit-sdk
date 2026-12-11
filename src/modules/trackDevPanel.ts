@@ -19,13 +19,9 @@ import type { TrackDropReason, TrackedEntry } from "./trackDevBuffer.js";
 import { USER_DATA_MAX_BYTES, USER_DATA_PARAM_KEY, getUserData } from "./userData.js";
 import { HAS_PLAYED_GAME_PARAM_KEY } from "./config.js";
 import { hasPlayedGame } from "./tutorial/gating.js";
-import {
-    DEV_UI_ATTRIBUTE,
-    getInputRecordingBytes,
-    getInputRecordingStats,
-    resetInputRecording,
-} from "./inputRecording.js";
+import { DEV_UI_ATTRIBUTE, getInputRecordingBytes, getInputRecordingStats } from "./inputRecording.js";
 import { INPUT_REPLAY_PARAM, isReplayRequested, saveRecordingForReplay } from "./inputReplayStorage.js";
+import { getGeneratedSeed } from "./random.js";
 
 const LAUNCHER_ID = "minit-dev-launcher";
 const TOOLS_ID = "minit-dev-tools";
@@ -200,14 +196,14 @@ function mount(body: HTMLElement): void {
         if (settings.closeOnReplay) {
             setOpen(false);
         }
-        location.reload();
+        reloadWithParams({ [INPUT_REPLAY_PARAM]: undefined });
     };
     replayWithNewUserData.onclick = () => {
         const userData = getReportedResult()?.userData;
         if (settings.closeOnReplay) {
             setOpen(false);
         }
-        reloadWithParams({ [USER_DATA_PARAM_KEY]: userData === "" ? undefined : userData });
+        reloadWithParams({ [USER_DATA_PARAM_KEY]: userData === "" ? undefined : userData, [INPUT_REPLAY_PARAM]: undefined });
     };
     const onReportedUserData = (reported: ReportedResult) => {
         if (reported.userData === undefined || reported.userData === getUserData()) {
@@ -1599,20 +1595,17 @@ function createInputRecordingTool(): DevTool {
         void saveBlob(new Blob([bytes], { type: "application/octet-stream" }), "input-recording.bin", "Input recording");
         refresh();
     });
-    const reset = button("Reset", "reset", () => {
-        resetInputRecording();
-        refresh();
-    });
-    reset.title = "Discard this recording and start a new one";
-    const startReplay = (bytes: Uint8Array, label: HTMLElement, text: string) => {
-        if (saveRecordingForReplay(bytes)) {
+    const reset = button("Reset", "reset", () => location.reload());
+    reset.title = "Discard this recording and restart the game to record a new run";
+    const startReplay = (bytes: Uint8Array, label: HTMLElement, text: string, seed?: string) => {
+        if (saveRecordingForReplay(bytes, seed)) {
             reloadWithParams({ [INPUT_REPLAY_PARAM]: "1" });
         } else {
             label.textContent = "Too big to store";
             setTimeout(() => (label.textContent = text), 1500);
         }
     };
-    replay.onclick = () => startReplay(getInputRecordingBytes(), replayLabel, "Replay this run");
+    replay.onclick = () => startReplay(getInputRecordingBytes(), replayLabel, "Replay this run", getGeneratedSeed());
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = ".bin,application/octet-stream";

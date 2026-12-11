@@ -15,7 +15,9 @@ interface PointerState {
     type: string;
     downTarget: Element;
     buttons: number;
+    isPrimary: boolean;
     suppressMouse: boolean;
+    suppressClick: boolean;
     x: number;
     y: number;
     trail: number[];
@@ -122,6 +124,7 @@ function replay(frames: ReplayFrame[], problem: string): void {
     const nativeRequest = window.requestAnimationFrame.bind(window);
     const nativeCancel = window.cancelAnimationFrame.bind(window);
     let queue = new Map<number, FrameRequestCallback>();
+    let running = new Map<number, FrameRequestCallback>();
     let nextId = 1_000_000_000;
     window.requestAnimationFrame = (callback) => {
         const id = nextId++;
@@ -129,7 +132,7 @@ function replay(frames: ReplayFrame[], problem: string): void {
         return id;
     };
     window.cancelAnimationFrame = (id) => {
-        if (!queue.delete(id)) {
+        if (!queue.delete(id) && !running.delete(id)) {
             nativeCancel(id);
         }
     };
@@ -173,10 +176,11 @@ function replay(frames: ReplayFrame[], problem: string): void {
                 });
             }
         }
-        const callbacks = queue;
+        running = queue;
         queue = new Map();
         const timestamp = origin + frame.t;
-        for (const callback of callbacks.values()) {
+        for (const [id, callback] of running) {
+            running.delete(id);
             try {
                 callback(timestamp);
             } catch (error) {
@@ -204,7 +208,7 @@ function replayPointer(record: PointerRecord, pointers: Map<number, PointerState
     let state = pointers.get(record.pointerId);
     if (record.kind === "cancel") {
         if (state) {
-            firePointer("pointercancel", captured.get(record.pointerId) ?? state.downTarget, record.pointerId, state, 0, false);
+            firePointer("pointercancel", captured.get(record.pointerId) ?? state.downTarget, record.pointerId, state, -1, state.isPrimary);
             if (state.type === "touch") {
                 fireTouch("touchcancel", state.downTarget, record.pointerId, state, pointers, true);
             }
@@ -218,24 +222,27 @@ function replayPointer(record: PointerRecord, pointers: Map<number, PointerState
 
     if (record.kind === "down") {
         const target = hitTest(x, y);
+        const isPrimary = record.isPrimary ?? true;
         state = {
             type: record.pointerType ?? "mouse",
             downTarget: target,
             buttons: 0,
+            isPrimary,
             suppressMouse: false,
+            suppressClick: false,
             x,
             y,
             trail: [x, y],
         };
         pointers.set(record.pointerId, state);
         state.buttons |= BUTTON_BITS[record.button ?? 0] ?? 0;
-        const isPrimary = record.isPrimary ?? true;
         if (!firePointer("pointerdown", target, record.pointerId, state, record.button ?? 0, isPrimary)) {
             state.suppressMouse = true;
         }
         if (state.type === "touch") {
             if (!fireTouch("touchstart", target, record.pointerId, state, pointers, false)) {
                 state.suppressMouse = true;
+                state.suppressClick = true;
             }
         } else if (isPrimary && !state.suppressMouse) {
             fireMouse("mousedown", target, x, y, record.button ?? 0, state.buttons);
@@ -245,7 +252,17 @@ function replayPointer(record: PointerRecord, pointers: Map<number, PointerState
 
     const hover = !state;
     if (!state) {
-        state = { type: "mouse", downTarget: document.body, buttons: 0, suppressMouse: false, x, y, trail: [] };
+        state = {
+            type: "mouse",
+            downTarget: document.body,
+            buttons: 0,
+            isPrimary: true,
+            suppressMouse: false,
+            suppressClick: false,
+            x,
+            y,
+            trail: [],
+        };
     }
     state.x = x;
     state.y = y;
@@ -256,7 +273,7 @@ function replayPointer(record: PointerRecord, pointers: Map<number, PointerState
     const target = captured.get(record.pointerId) ?? (state.type === "touch" && !hover ? state.downTarget : hitTest(x, y));
 
     if (record.kind === "move") {
-        firePointer("pointermove", target, record.pointerId, state, -1, true);
+        firePointer("pointermove", target, record.pointerId, state, -1, state.isPrimary);
         if (state.type === "touch" && !hover) {
             fireTouch("touchmove", state.downTarget, record.pointerId, state, pointers, false);
         } else if (state.type !== "touch" && !state.suppressMouse) {
@@ -274,6 +291,7 @@ function replayPointer(record: PointerRecord, pointers: Map<number, PointerState
     if (state.type === "touch") {
         if (!fireTouch("touchend", state.downTarget, record.pointerId, state, pointers, true)) {
             state.suppressMouse = true;
+            state.suppressClick = true;
         }
         if (isPrimary && !state.suppressMouse) {
             fireMouse("mousemove", target, x, y, 0, 0);
@@ -284,7 +302,7 @@ function replayPointer(record: PointerRecord, pointers: Map<number, PointerState
         fireMouse("mouseup", target, x, y, button, state.buttons);
     }
     const hitNow = hitTest(x, y);
-    if (isPrimary && button === 0 && (state.downTarget === hitNow || state.downTarget.contains(hitNow))) {
+    if (isPrimary && button === 0 && !state.suppressClick && (state.downTarget === hitNow || state.downTarget.contains(hitNow))) {
         fireMouse("click", state.downTarget === hitNow ? hitNow : state.downTarget, x, y, 0, 0);
     }
 }
@@ -395,7 +413,7 @@ function replayKey(record: KeyRecord, keys: string[]): void {
         isComposing: record.isComposing,
         view: window,
     });
-    const keyCode = legacyKeyCode(record.key);
+    const keyCode = legacyKeyCode(record.code, record.key);
     Object.defineProperty(event, "keyCode", { value: keyCode });
     Object.defineProperty(event, "which", { value: keyCode });
     target.dispatchEvent(event);
@@ -407,14 +425,15 @@ function replayKey(record: KeyRecord, keys: string[]): void {
     }
 }
 
-function legacyKeyCode(key: string | null): number {
-    if (!key) {
-        return 0;
-    }
-    if (key.length === 1) {
+function legacyKeyCode(code: string | null, key: string | null): number {
+    if (key && /^[a-z]$/i.test(key)) {
         return key.toUpperCase().charCodeAt(0);
     }
-    return KEY_CODES[key] ?? 0;
+    const digit = code ? /^Digit(\d)$/.exec(code) : null;
+    if (digit) {
+        return digit[1].charCodeAt(0);
+    }
+    return (key && KEY_CODES[key]) || 0;
 }
 
 function patchPointerCapture(): () => void {
@@ -424,15 +443,25 @@ function patchPointerCapture(): () => void {
         release: proto.releasePointerCapture,
         has: proto.hasPointerCapture,
     };
+    const isDevUi = (element: Element) => element.closest(`[${DEV_UI_ATTRIBUTE}]`) !== null;
     proto.setPointerCapture = function (this: Element, pointerId: number) {
+        if (isDevUi(this)) {
+            return original.set.call(this, pointerId);
+        }
         captured.set(pointerId, this);
     };
     proto.releasePointerCapture = function (this: Element, pointerId: number) {
+        if (isDevUi(this)) {
+            return original.release.call(this, pointerId);
+        }
         if (captured.get(pointerId) === this) {
             captured.delete(pointerId);
         }
     };
     proto.hasPointerCapture = function (this: Element, pointerId: number) {
+        if (isDevUi(this)) {
+            return original.has.call(this, pointerId);
+        }
         return captured.get(pointerId) === this;
     };
     return () => {

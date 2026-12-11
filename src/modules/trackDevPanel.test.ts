@@ -160,6 +160,7 @@ afterEach(() => {
     delete window.minit;
     document.body.innerHTML = "";
     jest.restoreAllMocks();
+    window.history.replaceState({}, "", "/");
 });
 
 describe("track dev panel", () => {
@@ -317,7 +318,7 @@ describe("dev tools launcher", () => {
         expect(isOpen()).toBe(false);
     });
 
-    it("shows the replay button only while open, and closes the panel and reloads on click", async () => {
+    it("shows the replay button only while open, and closes the panel and restarts out of input replay on click", async () => {
         await mountPanel();
         const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
         expect(replay().style.display).toBe("none");
@@ -325,8 +326,9 @@ describe("dev tools launcher", () => {
         launcher().click();
         expect(replay().style.display).toBe("flex");
 
+        setUrl("inputReplay=1");
         replayButton().click();
-        // jsdom cannot stub location.reload; its unimplemented-navigation report proves the call.
+        // jsdom ignores same-URL navigation and reports any other, so the report proves the replay param was dropped.
         expect(String(consoleError.mock.calls[0]?.[0])).toContain("navigation");
 
         expect(isOpen()).toBe(false);
@@ -1501,6 +1503,7 @@ describe("dev tools Settings", () => {
             closeOnReplay: false,
         });
 
+        setUrl("inputReplay=1");
         replayButton().click();
 
         expect(navigated()).toBe(true);
@@ -1561,15 +1564,24 @@ describe("dev tools Input tab", () => {
         expect(navigated()).toBe(true);
     });
 
-    it("starts a new recording on Reset", async () => {
-        const { getInputRecordingStats } = await mountRecording();
-        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA", key: "a" }));
-        expect(getInputRecordingStats()?.counts.key).toBe(1);
+    it("stores the generated random seed with the recording on Replay", async () => {
+        await mountRecording();
+        const { seededRandom } = await import("./random");
+        seededRandom();
+        spyNavigation();
+
+        action("replay").click();
+
+        expect(localStorage.getItem("minit-input-recording-seed")).toMatch(/^\d+$/);
+    });
+
+    it("restarts the game on Reset so the new recording starts from the initial state", async () => {
+        await mountRecording();
+        const navigated = spyNavigation();
 
         action("reset").click();
 
-        expect(getInputRecordingStats()).toMatchObject({ recording: true, counts: { key: 0 } });
-        expect(status()).toContain("Recording");
+        expect(navigated()).toBe(true);
     });
 });
 

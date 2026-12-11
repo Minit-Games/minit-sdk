@@ -1,17 +1,36 @@
+import { isTestEnvironment } from "../utils.js";
+
 export const INPUT_REPLAY_PARAM = "inputReplay";
 
 const STORAGE_KEY = "minit-input-recording-last";
+const SEED_STORAGE_KEY = "minit-input-recording-seed";
 
-export function saveRecordingForReplay(bytes: Uint8Array): boolean {
+export function saveRecordingForReplay(bytes: Uint8Array, seed?: string): boolean {
     let binary = "";
     for (let i = 0; i < bytes.length; i += 8192) {
         binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     }
     try {
         localStorage.setItem(STORAGE_KEY, btoa(binary));
+        if (seed === undefined) {
+            localStorage.removeItem(SEED_STORAGE_KEY);
+        } else {
+            localStorage.setItem(SEED_STORAGE_KEY, seed);
+        }
         return true;
     } catch {
         return false;
+    }
+}
+
+export function loadReplaySeed(): string | undefined {
+    if (!isTestEnvironment() || !isReplayRequested()) {
+        return undefined;
+    }
+    try {
+        return localStorage.getItem(SEED_STORAGE_KEY) ?? undefined;
+    } catch {
+        return undefined;
     }
 }
 

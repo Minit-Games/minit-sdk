@@ -266,6 +266,15 @@ describe("truncated recording", () => {
     });
 });
 
+describe("corrupt recording", () => {
+    it("rejects a frame position too large to expand instead of allocating it", () => {
+        const bytes = readFileSync(join(FIXTURES, "drag.bin"));
+        const corrupt = new Uint8Array([...bytes, 0x01, 0xff, 0xff, 0xff, 0xff, 0x0f]);
+
+        expect(() => decodeInputRecording(corrupt)).toThrow(/frame position/);
+    });
+});
+
 function setViewport(width: number, height: number): void {
     applyStart({ dateNow: 1765411200000, performanceNow: 0, innerWidth: width, innerHeight: height, devicePixelRatio: 1, visibilityState: "visible" });
 }

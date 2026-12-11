@@ -107,6 +107,17 @@ describe("input recording session", () => {
         expect(records[3]).toMatchObject({ code: "KeyB", key: "b" });
     });
 
+    it("records keys that target a focused dev UI button", async () => {
+        const { startInputRecording, getInputRecordingStats } = await loadModules();
+        startInputRecording();
+        const button = document.createElement("button");
+        devUi().append(button);
+
+        dispatch("keydown", { code: "ArrowLeft", key: "ArrowLeft" }, button);
+
+        expect(getInputRecordingStats()?.counts.key).toBe(1);
+    });
+
     it("stops recording when reportResult() reports a result", async () => {
         const { startInputRecording, getInputRecordingStats, reportResult } = await loadModules();
         startInputRecording();
@@ -127,19 +138,6 @@ describe("input recording session", () => {
         dispatch("keydown", { code: "KeyA", key: "a" });
 
         expect(getInputRecordingStats()).toMatchObject({ recording: true, counts: { key: 1 } });
-    });
-
-    it("starts a fresh recording on reset", async () => {
-        const { startInputRecording, getInputRecordingStats, resetInputRecording, reportResult } = await loadModules();
-        startInputRecording();
-        dispatch("keydown", { code: "KeyA", key: "a" });
-        reportResult(1);
-
-        resetInputRecording();
-
-        expect(getInputRecordingStats()).toMatchObject({ recording: true, counts: { key: 0 } });
-        dispatch("keydown", { code: "KeyA", key: "a" });
-        expect(getInputRecordingStats()?.counts.key).toBe(1);
     });
 });
 
