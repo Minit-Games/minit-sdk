@@ -160,6 +160,7 @@ afterEach(() => {
     delete window.minit;
     document.body.innerHTML = "";
     jest.restoreAllMocks();
+    window.history.replaceState({}, "", "/");
 });
 
 describe("track dev panel", () => {
@@ -317,7 +318,7 @@ describe("dev tools launcher", () => {
         expect(isOpen()).toBe(false);
     });
 
-    it("shows the replay button only while open, and closes the panel and reloads on click", async () => {
+    it("shows the replay button only while open, and closes the panel and restarts out of input replay on click", async () => {
         await mountPanel();
         const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
         expect(replay().style.display).toBe("none");
@@ -325,8 +326,9 @@ describe("dev tools launcher", () => {
         launcher().click();
         expect(replay().style.display).toBe("flex");
 
+        setUrl("inputReplay=1");
         replayButton().click();
-        // jsdom cannot stub location.reload; its unimplemented-navigation report proves the call.
+        // jsdom ignores same-URL navigation and reports any other, so the report proves the replay param was dropped.
         expect(String(consoleError.mock.calls[0]?.[0])).toContain("navigation");
 
         expect(isOpen()).toBe(false);
@@ -470,12 +472,12 @@ describe("dev tools launcher drag", () => {
 });
 
 describe("dev tools panel", () => {
-    it("shows the Minit SDK header and the Config, Tracking, Result, User data and Suggestions tabs", async () => {
+    it("shows the Minit SDK header and the Config, Tracking, Result, User data, Suggestions and Input tabs", async () => {
         await mountPanel();
 
         expect(tools().getAttribute("aria-label")).toBe("Minit SDK");
         expect(tools().textContent).toContain("Minit SDK");
-        expect(tabs().map((tab) => tab.firstChild?.textContent)).toEqual(["Config", "Tracking", "Result", "User data", "Suggestions"]);
+        expect(tabs().map((tab) => tab.firstChild?.textContent)).toEqual(["Config", "Tracking", "Result", "User data", "Suggestions", "Input"]);
         expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
         expect(countBadge()).toBe("0");
     });
@@ -1486,21 +1488,22 @@ describe("dev tools Settings", () => {
         expect(settingsButton().getAttribute("aria-pressed")).toBe("true");
         expect(tabs().every((tab) => tab.getAttribute("aria-selected") === "false")).toBe(true);
         expect(switchNamed("Open on result").getAttribute("aria-checked")).toBe("true");
-        expect(switchNamed("Close on replay").getAttribute("aria-checked")).toBe("true");
+        expect(switchNamed("Close on restart").getAttribute("aria-checked")).toBe("true");
     });
 
-    it("persists Close on replay and then keeps the panel open on Replay", async () => {
+    it("persists Close on restart and then keeps the panel open on Restart", async () => {
         await mountPanel();
         launcher().click();
         settingsButton().click();
         const navigated = spyNavigation();
 
-        switchNamed("Close on replay").click();
+        switchNamed("Close on restart").click();
         expect(JSON.parse(localStorage.getItem("minit-dev-tools-settings") ?? "{}")).toEqual({
             autoOpenOnResult: true,
             closeOnReplay: false,
         });
 
+        setUrl("inputReplay=1");
         replayButton().click();
 
         expect(navigated()).toBe(true);
@@ -1513,7 +1516,7 @@ describe("dev tools Settings", () => {
         await mountPanel();
 
         expect(switchNamed("Open on result").getAttribute("aria-checked")).toBe("false");
-        expect(switchNamed("Close on replay").getAttribute("aria-checked")).toBe("false");
+        expect(switchNamed("Close on restart").getAttribute("aria-checked")).toBe("false");
     });
 
     it("falls back to defaults for corrupt saved settings", async () => {
@@ -1522,7 +1525,63 @@ describe("dev tools Settings", () => {
         await mountPanel();
 
         expect(switchNamed("Open on result").getAttribute("aria-checked")).toBe("true");
-        expect(switchNamed("Close on replay").getAttribute("aria-checked")).toBe("true");
+        expect(switchNamed("Close on restart").getAttribute("aria-checked")).toBe("true");
+    });
+});
+
+describe("dev tools Input tab", () => {
+    const inputTab = () => tabs()[5];
+    const action = (name: string) => tools().querySelector<HTMLButtonElement>(`[data-input-recording-action="${name}"]`)!;
+    const status = () => tools().querySelector("[data-input-recording-status]")?.textContent ?? "";
+
+    async function mountRecording() {
+        jest.useFakeTimers({ doNotFake: ["setTimeout", "clearTimeout"] });
+        const sdk = await loadSdk();
+        const recording = await import("./inputRecording");
+        recording.startInputRecording();
+        sdk.showTrackDevPanel();
+        launcher().click();
+        inputTab().click();
+        return recording;
+    }
+
+    it("shows the recording status", async () => {
+        await mountRecording();
+
+        expect(inputTab().firstChild?.textContent).toBe("Input");
+        expect(inputTab().getAttribute("aria-selected")).toBe("true");
+        expect(status()).toContain("Recording");
+    });
+
+    it("stores the recording and reloads into replay on Replay", async () => {
+        await mountRecording();
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA", key: "a" }));
+        const navigated = spyNavigation();
+
+        action("replay").click();
+
+        expect(atob(localStorage.getItem("minit-input-recording-last") ?? "").slice(0, 4)).toBe("MINR");
+        expect(navigated()).toBe(true);
+    });
+
+    it("stores the generated random seed with the recording on Replay", async () => {
+        await mountRecording();
+        const { seededRandom } = await import("./random");
+        seededRandom();
+        spyNavigation();
+
+        action("replay").click();
+
+        expect(localStorage.getItem("minit-input-recording-seed")).toMatch(/^\d+$/);
+    });
+
+    it("restarts the game on Reset so the new recording starts from the initial state", async () => {
+        await mountRecording();
+        const navigated = spyNavigation();
+
+        action("reset").click();
+
+        expect(navigated()).toBe(true);
     });
 });
 

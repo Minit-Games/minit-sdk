@@ -27,6 +27,24 @@ describe("random", () => {
         clearQuery();
     });
 
+    describe("input replay seed", () => {
+        afterEach(() => localStorage.clear());
+
+        it("reuses the seed generated during the recorded run when replaying", async () => {
+            const recorded = await import("./random");
+            const original = Array.from({ length: 3 }, () => recorded.seededRandom());
+            const { saveRecordingForReplay } = await import("./inputReplayStorage");
+            saveRecordingForReplay(new Uint8Array([1]), recorded.getGeneratedSeed());
+
+            jest.resetModules();
+            setQuery("inputReplay=1");
+            jest.spyOn(Date, "now").mockReturnValue(1);
+            const replayed = await import("./random");
+
+            expect(Array.from({ length: 3 }, () => replayed.seededRandom())).toEqual(original);
+        });
+    });
+
     describe("patchSeed + seededRandom", () => {
         it("produces a reproducible sequence for a fixed seed", async () => {
             const { patchSeed, seededRandom } = await import("./random");

@@ -19,6 +19,9 @@ import type { TrackDropReason, TrackedEntry } from "./trackDevBuffer.js";
 import { USER_DATA_MAX_BYTES, USER_DATA_PARAM_KEY, getUserData } from "./userData.js";
 import { HAS_PLAYED_GAME_PARAM_KEY } from "./config.js";
 import { hasPlayedGame } from "./tutorial/gating.js";
+import { DEV_UI_ATTRIBUTE, getInputRecordingBytes, getInputRecordingStats } from "./inputRecording.js";
+import { INPUT_REPLAY_PARAM, isReplayRequested, saveRecordingForReplay } from "./inputReplayStorage.js";
+import { getGeneratedSeed } from "./random.js";
 
 const LAUNCHER_ID = "minit-dev-launcher";
 const TOOLS_ID = "minit-dev-tools";
@@ -129,6 +132,7 @@ function mount(body: HTMLElement): void {
             createResultTool((label) => openTab(label)),
             createUserDataTool(alerts),
             createSuggestionsTool(),
+            createInputRecordingTool(),
         ],
         createSettingsTool(settings),
         selectedTab,
@@ -192,14 +196,14 @@ function mount(body: HTMLElement): void {
         if (settings.closeOnReplay) {
             setOpen(false);
         }
-        location.reload();
+        reloadWithParams({ [INPUT_REPLAY_PARAM]: undefined });
     };
     replayWithNewUserData.onclick = () => {
         const userData = getReportedResult()?.userData;
         if (settings.closeOnReplay) {
             setOpen(false);
         }
-        reloadWithParams({ [USER_DATA_PARAM_KEY]: userData === "" ? undefined : userData });
+        reloadWithParams({ [USER_DATA_PARAM_KEY]: userData === "" ? undefined : userData, [INPUT_REPLAY_PARAM]: undefined });
     };
     const onReportedUserData = (reported: ReportedResult) => {
         if (reported.userData === undefined || reported.userData === getUserData()) {
@@ -621,6 +625,7 @@ function injectStyles(): void {
 }
 
 function isolate(element: HTMLElement): void {
+    element.setAttribute(DEV_UI_ATTRIBUTE, "");
     for (const type of ISOLATED_EVENTS) {
         element.addEventListener(type, (event) => event.stopPropagation(), { passive: true });
     }
@@ -752,9 +757,9 @@ function createReplayButtons(): { element: HTMLElement; replay: HTMLButtonElemen
     const element = document.createElement("div");
     element.id = REPLAY_ID;
     Object.assign(element.style, { position: "fixed", display: "none", gap: "8px", zIndex: Z_INDEX });
-    const replay = createReplayButton("Replay", "Reload the game");
+    const replay = createReplayButton("Restart", "Reload the game");
     const replayWithNewUserData = createReplayButton(
-        "Replay with new user data",
+        "Restart with new user data",
         "Reload the game with the user data reported by reportResult()",
     );
     replayWithNewUserData.style.display = "none";
@@ -1498,6 +1503,158 @@ function createUserDataTool(alerts: Alerts): DevTool {
     return { label: "User data", badge, content };
 }
 
+const INPUT_RECORDING_REFRESH_MS = 1000;
+
+function createInputRecordingTool(): DevTool {
+    const content = document.createElement("div");
+    content.setAttribute("role", "tabpanel");
+    Object.assign(content.style, { flexDirection: "column", minHeight: "0", flex: "1" });
+
+    const explainer = createNotice("info");
+    setNoticeLines(explainer, "Input recording", [
+        "Records taps, drags and key presses from the start of the game until reportResult().",
+        "Replay reloads the game and plays the input back frame by frame, so you can watch the exact run again.",
+    ]);
+
+    const main = document.createElement("div");
+    Object.assign(main.style, {
+        flex: "1",
+        minHeight: "0",
+        overflowY: "auto",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "10px",
+        padding: "12px",
+    });
+    const replay = document.createElement("button");
+    replay.type = "button";
+    replay.dataset.inputRecordingAction = "replay";
+    replay.title = "Reload the game and play this recording back";
+    Object.assign(replay.style, {
+        display: "flex",
+        alignItems: "center",
+        gap: "8px",
+        padding: "10px 22px",
+        borderRadius: "999px",
+        border: "none",
+        background: COLORS.brandOrange,
+        color: COLORS.onAccent,
+        boxShadow: "0 6px 16px rgba(242, 121, 15, 0.35)",
+        font: `800 14px/1 ${FONT}`,
+        cursor: "pointer",
+    });
+    const playIcon = document.createElementNS(SVG_NS, "svg");
+    playIcon.setAttribute("viewBox", "0 0 24 24");
+    playIcon.setAttribute("width", "14");
+    playIcon.setAttribute("height", "14");
+    playIcon.setAttribute("fill", "currentColor");
+    playIcon.setAttribute("aria-hidden", "true");
+    const playPath = document.createElementNS(SVG_NS, "path");
+    playPath.setAttribute("d", "M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z");
+    playIcon.append(playPath);
+    const replayLabel = document.createElement("span");
+    replayLabel.textContent = "Replay this run";
+    replay.append(playIcon, replayLabel);
+
+    const status = document.createElement("div");
+    status.dataset.inputRecordingStatus = "";
+    Object.assign(status.style, { color: COLORS.inkSecondary, font: `11px/1.4 ${FONT}`, textAlign: "center" });
+    main.append(replay, status);
+
+    const footer = document.createElement("div");
+    footer.dataset.panelFooter = "";
+    Object.assign(footer.style, {
+        display: "flex",
+        justifyContent: "flex-end",
+        gap: "8px",
+        padding: "8px 12px",
+        borderTop: `1px solid ${COLORS.border}`,
+        flexShrink: "0",
+    });
+    const button = (label: string, action: string, onClick: (button: HTMLButtonElement) => void) => {
+        const element = document.createElement("button");
+        element.type = "button";
+        element.textContent = label;
+        element.dataset.inputRecordingAction = action;
+        Object.assign(element.style, {
+            padding: "4px 12px",
+            borderRadius: "999px",
+            border: `1px solid ${COLORS.border}`,
+            background: "transparent",
+            color: COLORS.inkSecondary,
+            font: `700 11px/1.4 ${FONT}`,
+            cursor: "pointer",
+        });
+        element.onclick = () => onClick(element);
+        return element;
+    };
+    const download = button("Download .bin", "download", () => {
+        const bytes = getInputRecordingBytes();
+        void saveBlob(new Blob([bytes], { type: "application/octet-stream" }), "input-recording.bin", "Input recording");
+        refresh();
+    });
+    const reset = button("Reset", "reset", () => location.reload());
+    reset.title = "Discard this recording and restart the game to record a new run";
+    const startReplay = (bytes: Uint8Array, label: HTMLElement, text: string, seed?: string) => {
+        if (saveRecordingForReplay(bytes, seed)) {
+            reloadWithParams({ [INPUT_REPLAY_PARAM]: "1" });
+        } else {
+            label.textContent = "Too big to store";
+            setTimeout(() => (label.textContent = text), 1500);
+        }
+    };
+    replay.onclick = () => startReplay(getInputRecordingBytes(), replayLabel, "Replay this run", getGeneratedSeed());
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = ".bin,application/octet-stream";
+    fileInput.style.display = "none";
+    const load = button("Load .bin", "load", () => fileInput.click());
+    load.title = "Replay a downloaded recording";
+    fileInput.onchange = () => {
+        const file = fileInput.files?.[0];
+        if (file) {
+            void file.arrayBuffer().then((buffer) => startReplay(new Uint8Array(buffer), load, "Load .bin"));
+        }
+    };
+    footer.style.flexWrap = "wrap";
+    footer.append(fileInput, load, download, reset);
+
+    const notice = createNotice("error");
+    setNoticeLines(
+        notice,
+        "Not recording",
+        isReplayRequested()
+            ? ["A recording is being replayed, so nothing is recorded. Exit the replay to record again."]
+            : ["Input recording starts in initializeSDK(). This page has not called it."],
+    );
+
+    content.append(explainer, notice, main, footer);
+
+    const refresh = () => {
+        const stats = getInputRecordingStats();
+        notice.style.display = stats ? "none" : "block";
+        main.style.display = stats ? "flex" : "none";
+        for (const element of [download, reset]) {
+            element.disabled = !stats;
+            element.style.cursor = stats ? "pointer" : "default";
+            element.style.color = stats ? COLORS.inkSecondary : COLORS.inkMuted;
+        }
+        if (stats) {
+            status.textContent = `${stats.recording ? "Recording" : "Stopped at reportResult()"} · ${formatBytes(stats.bytes)}`;
+        }
+    };
+    refresh();
+    setInterval(() => {
+        if (content.style.display !== "none") {
+            refresh();
+        }
+    }, INPUT_RECORDING_REFRESH_MS);
+
+    return { label: "Input", content };
+}
+
 type CheckStatus = "pass" | "warn" | "unverified";
 
 interface Check {
@@ -1832,7 +1989,7 @@ function createSettingsTool(settings: DevSettings): DevTool {
     content.append(
         heading,
         row("autoOpenOnResult", "Open on result", "Open the panel on the Result tab when the result arrives."),
-        row("closeOnReplay", "Close on replay", "Close the panel when you press Replay."),
+        row("closeOnReplay", "Close on restart", "Close the panel when you press Restart."),
     );
     return { label: "Settings", content };
 }
@@ -2335,13 +2492,17 @@ async function downloadUserData(userData: string): Promise<void> {
     }
     const type = isJson ? "application/json" : "text/plain";
     const extension = isJson ? ".json" : ".txt";
-    const blob = new Blob([userData], { type });
+    await saveBlob(new Blob([userData], { type }), `user-data${extension}`, isJson ? "JSON" : "Text");
+}
+
+async function saveBlob(blob: Blob, fileName: string, description: string): Promise<void> {
+    const extension = fileName.slice(fileName.lastIndexOf("."));
     const showSaveFilePicker = (window as unknown as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
     if (showSaveFilePicker) {
         try {
             const handle = await showSaveFilePicker({
-                suggestedName: `user-data${extension}`,
-                types: [{ description: isJson ? "JSON" : "Text", accept: { [type]: [extension] } }],
+                suggestedName: fileName,
+                types: [{ description, accept: { [blob.type]: [extension] } }],
             });
             const writable = await handle.createWritable();
             await writable.write(blob);
@@ -2355,7 +2516,7 @@ async function downloadUserData(userData: string): Promise<void> {
     }
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = isJson ? "user-data.json" : "user-data.txt";
+    link.download = fileName;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 0);
 }

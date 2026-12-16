@@ -1,0 +1,13 @@
+{
+    "description": "The page goes hidden (which flushes chunk 0) and visible again; chunk 1 holds the rest.",
+    "start": { "dateNow": 1765411200000, "performanceNow": 1000, "innerWidth": 400, "innerHeight": 800, "devicePixelRatio": 2, "visibilityState": "visible" },
+    "steps": [
+        { "tick": 1016.67 },
+        { "event": "pointerdown", "props": { "pointerId": 3, "pointerType": "touch", "clientX": 200, "clientY": 400, "button": 0, "isPrimary": true } },
+        { "event": "pointerup", "props": { "pointerId": 3, "pointerType": "touch", "clientX": 200, "clientY": 400, "button": 0, "isPrimary": true } },
+        { "visibilityState": "hidden" },
+        { "visibilityState": "visible" },
+        { "tick": 1516.67 },
+        { "event": "keydown", "props": { "code": "Space", "key": " " } }
+    ]
+}
